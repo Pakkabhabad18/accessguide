@@ -1,0 +1,33 @@
+# Secrets: tokens must never be committed (see SECURITY.md)
+.env
+.env.*
+*.pem
+*.key
+
+# Local scan data: real scans stay on the machine that ran them
+*.db
+*.sqlite
+*.sqlite3
+.cache/
+cache/
+action_log*.jsonl
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.coverage
+htmlcov/
+dist/
+build/
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+
+# Private planning notes, kept local only
+docs/BUILD_BRIEF.md

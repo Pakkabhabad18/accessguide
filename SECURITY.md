@@ -1,0 +1,66 @@
+# Security
+
+AccessGuide reads sensitive information about who can access what. These rules apply to every phase. A change that breaks one of them is a bug.
+
+> **Status:** Phase 0. No code exists yet. This file states the rules the code must follow. Tests that enforce them will be added in the phase where each feature is built, and this file will link to them.
+
+## Rules
+
+1. **Scanning is read only.** The scan token has read permissions only (list below). The scanner makes no write calls. A test in Phase 1 will check that the connector only sends GET requests and GraphQL queries, never mutations.
+2. **Writing needs a separate token, given at apply time.** The scan token is never used to change anything. The write token is read from the environment or a prompt when `apply` runs, used once, and then discarded.
+3. **Tokens are never stored.** Tokens are read from the `GITHUB_TOKEN` environment variable or an interactive prompt. They are never written to the database, cache, config files, logs or result files. Log output passes through a filter that hides anything shaped like a GitHub token (`ghp_`, `github_pat_`, `gho_`, `ghs_`, `ghu_`). A test will check this.
+4. **Secret values are never read.** For Actions secrets, only the name, `created_at` and `updated_at` are fetched. The GitHub API does not return secret values on these endpoints anyway, and AccessGuide doesn't call any endpoint that could reveal them, such as the public key endpoint used to encrypt new secrets.
+5. **Every change is a dry run first.** `apply` shows the exact API calls it would make: method, path and body. Nothing is sent until the owner types the repo name (or org name for org level changes) to confirm.
+6. **Every action is logged.** Each applied change is written to an append only action log with the time, the actor, the API call, the state before, the state after and the response status.
+7. **Network calls go to known hosts only.** The tool calls `api.github.com`, AWS IAM endpoints (Phase 6) and BigQuery (Phase 7 study only). There is no telemetry and no third party analytics.
+8. **Data stays local.** Scan results are stored in a local SQLite file. The deployed demo uses only an anonymised snapshot of the test org, labelled as test data, and accepts no tokens.
+9. **Public org study reports aggregates only.** No usernames are stored in result files for the public org study.
+
+## Scan token: GitHub fine grained personal access token
+
+Create it at GitHub, Settings, Developer settings, Personal access tokens, Fine grained tokens. Set every permission below to **Read-only**. Leave everything else at **No access**.
+
+### Phase 1: your personal account
+
+Resource owner: your user account. Repository access: All repositories (or the ones you want scanned).
+
+| Repository permission | Level | Why it is needed | Endpoints |
+|---|---|---|---|
+| Metadata | Read | Repo list, collaborators and their permission level. GitHub selects it automatically. | `GET /user/repos`, `GET /repos/{o}/{r}/collaborators`, `GET /repos/{o}/{r}/collaborators/{user}/permission` |
+| Administration | Read | Deploy keys, branch protection, pending repo invitations | `GET /repos/{o}/{r}/keys`, `GET /repos/{o}/{r}/branches/{b}/protection`, `GET /repos/{o}/{r}/invitations` |
+| Contents | Read | Commit history, to measure activity | `GET /repos/{o}/{r}/commits`, GraphQL commit history |
+| Pull requests | Read | PRs authored and reviews given, to measure activity | GraphQL pull requests and reviews |
+| Issues | Read | Issues and comments, to measure activity | GraphQL issues and comments |
+| Secrets | Read | Actions secret names and dates only | `GET /repos/{o}/{r}/actions/secrets` |
+| Webhooks | Read | Webhook list and configuration, without the secret | `GET /repos/{o}/{r}/hooks` |
+
+Note: the build brief listed "Actions: read" for secrets. GitHub's permissions table puts the secrets endpoints under **Secrets**, not Actions, so Actions is not needed for Phase 1.
+
+### Phase 2: an organisation (adds these)
+
+Resource owner: the organisation, for example `accessguide-lab`. The org may need to allow fine grained tokens, and an owner may need to approve the token request.
+
+| Organization permission | Level | Why it is needed | Endpoints |
+|---|---|---|---|
+| Members | Read | Members, roles, outside collaborators, teams, team repos, org invitations | `GET /orgs/{org}/members`, `/memberships/{user}`, `/outside_collaborators`, `/teams`, `/teams/{slug}/members`, `/teams/{slug}/repos`, `/invitations` |
+| Administration | Read | GitHub App installations and org settings such as the base permission | `GET /orgs/{org}/installations`, `GET /orgs/{org}` |
+| Secrets | Read | Org level Actions secret names and dates only | `GET /orgs/{org}/actions/secrets` |
+| Personal access tokens | Read | Fine grained tokens approved for the org (org owners only) | `GET /orgs/{org}/personal-access-tokens` |
+
+**To be verified in Phase 1 and 2:** the permission for `GET /orgs/{org}/installations`, `GET /orgs/{org}` and `GET /orgs/{org}/personal-access-tokens` was not confirmed against GitHub's table during Phase 0. The connector will log the `X-Accepted-GitHub-Permissions` response header GitHub sends with each response. That will confirm each permission from a real response, and this table will be corrected if needed.
+
+Source: GitHub Docs, [Permissions required for fine grained personal access tokens](https://docs.github.com/en/rest/authentication/permissions-required-for-fine-grained-personal-access-tokens).
+
+### Token handling
+
+- Set an expiry of 30 days or less.
+- Store it only in your shell session: `export GITHUB_TOKEN=...`. Don't put it in a `.env` file inside the repo. `.gitignore` excludes `.env` anyway, as a second safeguard.
+- Revoke it when the scan work is done.
+
+## Write token (Phase 5, test org only)
+
+Not needed until Phase 5. It will be a separate fine grained token with write permission limited to the test org. The exact permissions will be listed here when the apply feature is built.
+
+## Reporting a problem
+
+If you find a way AccessGuide could leak a token, read a secret value or make a change without confirmation, open an issue without the sensitive details and ask for a private contact.
