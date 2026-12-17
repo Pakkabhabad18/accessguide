@@ -31,3 +31,6 @@ build/
 
 # Private planning notes, kept local only
 docs/BUILD_BRIEF.md
+
+# AccessGuide local data: database, API cache, scan summaries
+.accessguide/

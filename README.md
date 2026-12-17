@@ -2,7 +2,7 @@
 
 Find stale and risky access in a GitHub organisation, see how each person got it, and decide what to keep or remove with a reason for every line.
 
-> **Status: Phase 0 (design and plan).** No scanner code exists yet. This README describes the problem, the design and the build plan. Every section below that describes behaviour is the plan, not a shipped feature. The [Build status](#build-status) table is the source of truth for what works today.
+> **Status: Phase 1 (GitHub connector).** The read only scanner for a personal account, the shared data model and the `scan` command are built and tested against a fake GitHub API. They have not yet been run on a real account. Findings, recommendations and the web app are not built yet. The [Build status](#build-status) table is the source of truth for what works today.
 
 ## The problem
 
@@ -50,18 +50,20 @@ These come from GitHub itself, and the tool will state them in its output:
 
 ## Design
 
+All code lives in the `accessguide/` package. Folders marked (later) do not exist yet.
+
 ```
-connectors/   github/, aws/    read only API clients, caching, rate limit handling
+connectors/   github/, aws/    read only API clients, caching, rate limit handling (aws later)
 model/        unified schema   Identity, Resource, Permission edge, Path, Activity,
                                Finding, Recommendation, Decision, Action
-graph/        NetworkX graph   effective access and access path queries
-findings/     one module per finding type, each with tests
-recommend/    scoring, thresholds, reasons, peer comparison
-review/       queue, decisions, labels export
-actions/      dry run and apply, action log
-app/          FastAPI + Jinja + HTMX pages, Cytoscape.js graph view
-cli/          accessguide scan / report / review / apply
-eval/         test org check, public org study, pilot analysis
+graph/        (later) NetworkX graph   effective access and access path queries
+findings/     (later) one module per finding type, each with tests
+recommend/    (later) scoring, thresholds, reasons, peer comparison
+review/       (later) queue, decisions, labels export
+actions/      (later) dry run and apply, action log
+app/          (later) FastAPI + Jinja + HTMX pages, Cytoscape.js graph view
+cli/          accessguide scan (report, review, apply later)
+eval/         (later) test org check, public org study, pilot analysis
 docs/         PRD, competitors, decision log, study plans
 ```
 
@@ -87,8 +89,8 @@ Every number in this README will come from a file in `results/`. If something ha
 
 | Phase | Deliverable | Status |
 |---|---|---|
-| 0 | README, PRD, competitor table, security notes | in review |
-| 1 | GitHub connector, unified schema, database, `scan` CLI | not started |
+| 0 | README, PRD, competitor table, security notes | done |
+| 1 | GitHub connector, unified schema, database, `scan` CLI | code and 33 tests done; real account scan not run yet ([notes](docs/phase1_notes.md)) |
 | 2 | Effective access, paths, graph, findings, test org (E1) | not started |
 | 3 | Recommendations with reasons, `report` | not started |
 | 4 | Web app: review queue, line detail, graph view, demo mode | not started |
@@ -99,6 +101,22 @@ Every number in this README will come from a file in `results/`. If something ha
 | 9 | Risk controlled automation (E6), natural language queries over the graph | not started |
 | 10 | Final results and write up | not started |
 
+## Try it
+
+Needs Python 3.11 or later and a read only fine grained token (exact permissions in [SECURITY.md](SECURITY.md)).
+
+```
+git clone https://github.com/Pakkabhabad18/accessguide
+cd accessguide
+pip install -e ".[dev]"
+pytest -q                      # 33 tests, no network or token needed
+export GITHUB_TOKEN=github_pat_...
+accessguide scan               # scans repos owned by the token's account
+accessguide scans              # lists saved scans
+```
+
+The scan prints counts of repos, identities (people, deploy keys, secrets), access edges by path and level, activity rows, branch protection states, API requests and any endpoint skipped for a missing permission. Data stays in the local `.accessguide/` folder.
+
 ## Security
 
 Scanning is read only. Tokens are never written to disk. Secret values are never read, only their names and dates. Any change is a dry run first and needs typed confirmation. Full rules and the exact token permissions are in [SECURITY.md](SECURITY.md).
@@ -107,6 +125,7 @@ Scanning is read only. Tokens are never written to disk. Secret values are never
 
 - [Product requirements (draft)](docs/PRD.md)
 - [Competitor comparison](docs/competitors.md)
+- [Phase 1 notes](docs/phase1_notes.md)
 - [Decision log](docs/decision_log.md)
 - [Project log](docs/PROJECT_LOG.md)
 

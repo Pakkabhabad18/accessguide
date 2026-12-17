@@ -9,3 +9,7 @@ Dated entries of what was done and what changed.
 - Corrected the scan token permissions from the build brief: Actions secrets need the **Secrets** permission, not Actions. Recorded in SECURITY.md.
 - Found that GitHub's people list CSV export and dormant users report both need GitHub Enterprise. Added to the README and competitor table as part of the gap AccessGuide fills.
 - No code yet. Phase 1 starts after the PRD and scope are approved.
+- Phase 0 committed and pushed.
+- Phase 1 built: read only GitHub client (GET and read only GraphQL only, ETag cache, pagination, rate limit handling, request counts), unified schema, SQLite setup, account scanner, `scan`, `scans` and `summary` commands, token redaction, GitHub Actions CI.
+- 33 tests pass against a fake GitHub API with synthetic data.
+- Not run yet: a real scan of the account. Waiting for the read only token.

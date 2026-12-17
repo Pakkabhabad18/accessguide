@@ -37,3 +37,27 @@ Each entry: the decision, the options considered, and why.
 - **Options:** classic token with `repo` and `read:org` scopes; fine grained token.
 - **Chosen:** fine grained token with read only permissions.
 - **Why:** Classic `repo` scope grants write access. Fine grained tokens can be limited to read only. The brief listed Actions for secrets, but GitHub's permissions table puts them under Secrets, so that was corrected.
+
+## D7. One full snapshot per scan (2026-12-17)
+
+- **Options:** update rows in place on each scan; keep every scan as its own snapshot.
+- **Chosen:** snapshot per scan. Every row carries a scan id.
+- **Why:** The before and after report is then a comparison of two scans, and evidence for past decisions is never overwritten. Small orgs keep the storage cost small.
+
+## D8. One edge per access path (2026-12-17)
+
+- **Options:** one row per person per repo with the effective level; one row per path that grants access.
+- **Chosen:** one row per path. Effective access is the highest edge.
+- **Why:** "How did they get this access" has to come from data. An owner needs to know whether removing a direct invite actually removes access, or whether a team still grants it.
+
+## D9. Commits through REST, other activity through one GraphQL query (2026-12-17)
+
+- **Options:** REST for everything; GraphQL for everything; mixed.
+- **Chosen:** `commits?author=&per_page=1` for the exact latest commit per person; one GraphQL query per repo for the latest 100 PRs and 100 issues with their reviews and comments.
+- **Why:** REST has an author filter for commits but not for PRs, reviews or issues. The GraphQL window is limited, so each Activity row records the window it covered.
+
+## D10. Skip and record instead of failing on missing permissions (2026-12-17)
+
+- **Options:** stop the scan on the first 403; skip the endpoint and record it.
+- **Chosen:** skip and record, with GitHub's `X-Accepted-GitHub-Permissions` header.
+- **Why:** A useful partial scan is better than none, and the summary tells the user exactly which permission to add.

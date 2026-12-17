@@ -2,18 +2,18 @@
 
 AccessGuide reads sensitive information about who can access what. These rules apply to every phase. A change that breaks one of them is a bug.
 
-> **Status:** Phase 0. No code exists yet. This file states the rules the code must follow. Tests that enforce them will be added in the phase where each feature is built, and this file will link to them.
+> **Status:** Phase 1. Rules 1, 3, 4 and 9 are enforced in code and tested: [tests/test_client.py](tests/test_client.py) (no writes, token not in cache), [tests/test_redact.py](tests/test_redact.py) (token redaction), [tests/test_mapper.py](tests/test_mapper.py) (no key material, secret names and dates only, webhook host only) and [tests/test_scan.py](tests/test_scan.py) (scan sends only GET and read only GraphQL; summary has no names). Rules 2, 5 and 6 apply from Phase 5.
 
 ## Rules
 
-1. **Scanning is read only.** The scan token has read permissions only (list below). The scanner makes no write calls. A test in Phase 1 will check that the connector only sends GET requests and GraphQL queries, never mutations.
+1. **Scanning is read only.** The scan token has read permissions only (list below). The scanner makes no write calls. Tests check that the client has no write methods, refuses GraphQL mutations before sending, and that a full scan sends only GET and read only GraphQL.
 2. **Writing needs a separate token, given at apply time.** The scan token is never used to change anything. The write token is read from the environment or a prompt when `apply` runs, used once, and then discarded.
-3. **Tokens are never stored.** Tokens are read from the `GITHUB_TOKEN` environment variable or an interactive prompt. They are never written to the database, cache, config files, logs or result files. Log output passes through a filter that hides anything shaped like a GitHub token (`ghp_`, `github_pat_`, `gho_`, `ghs_`, `ghu_`). A test will check this.
+3. **Tokens are never stored.** Tokens are read from the `GITHUB_TOKEN` environment variable or an interactive prompt. They are never written to the database, cache, config files, logs or result files. Log output passes through a filter that hides anything shaped like a GitHub token (`ghp_`, `github_pat_`, `gho_`, `ghs_`, `ghu_`, `ghr_`), and tests check it.
 4. **Secret values are never read.** For Actions secrets, only the name, `created_at` and `updated_at` are fetched. The GitHub API does not return secret values on these endpoints anyway, and AccessGuide doesn't call any endpoint that could reveal them, such as the public key endpoint used to encrypt new secrets.
 5. **Every change is a dry run first.** `apply` shows the exact API calls it would make: method, path and body. Nothing is sent until the owner types the repo name (or org name for org level changes) to confirm.
 6. **Every action is logged.** Each applied change is written to an append only action log with the time, the actor, the API call, the state before, the state after and the response status.
 7. **Network calls go to known hosts only.** The tool calls `api.github.com`, AWS IAM endpoints (Phase 6) and BigQuery (Phase 7 study only). There is no telemetry and no third party analytics.
-8. **Data stays local.** Scan results are stored in a local SQLite file. The deployed demo uses only an anonymised snapshot of the test org, labelled as test data, and accepts no tokens.
+8. **Data stays local.** Scan results, the API response cache and scan summaries are stored in the local `.accessguide/` folder, which is gitignored. The summary JSON holds counts only, with no names. The deployed demo uses only an anonymised snapshot of the test org, labelled as test data, and accepts no tokens.
 9. **Public org study reports aggregates only.** No usernames are stored in result files for the public org study.
 
 ## Scan token: GitHub fine grained personal access token
