@@ -61,3 +61,27 @@ Each entry: the decision, the options considered, and why.
 - **Options:** stop the scan on the first 403; skip the endpoint and record it.
 - **Chosen:** skip and record, with GitHub's `X-Accepted-GitHub-Permissions` header.
 - **Why:** A useful partial scan is better than none, and the summary tells the user exactly which permission to add.
+
+## D11. Rebuild access paths from org, team and member data (2026-12-17)
+
+- **Options:** trust GitHub's effective level only; rebuild the paths.
+- **Chosen:** rebuild every path, keep the highest as the effective level, and add an `unexplained` edge when the rebuilt paths fall short of what GitHub reports.
+- **Why:** An owner can't act on a level without knowing where it comes from. The `unexplained` edge means missing knowledge shows up instead of being hidden.
+
+## D12. Immediate team members by removing child team members (2026-12-17)
+
+- **Options:** REST member lists, minus anyone in a child team; GraphQL `membership: IMMEDIATE`.
+- **Chosen:** REST with subtraction.
+- **Why:** It uses the same calls already made for team repos. The only case it gets wrong is a person who is in both a parent and its child, and that doesn't change their effective level. GraphQL can replace it later without schema changes.
+
+## D13. The scan time is the clock for every rule (2026-12-17)
+
+- **Options:** wall clock when rules run; scan time with an override.
+- **Chosen:** scan time, with `--as-of`.
+- **Why:** Re-running findings on an old scan gives the same result. The override is how planted cases that can't be backdated are tested.
+
+## D14. Several findings per line are allowed (2026-12-17)
+
+- **Options:** one finding per line, chosen by priority; all matching findings.
+- **Chosen:** all matching findings. Phase 3 combines them into one recommendation per line.
+- **Why:** Findings are evidence. Merging them early would hide why a line was flagged.

@@ -1,9 +1,12 @@
 """`accessguide` command.
 
-Phase 1 commands:
-  accessguide scan          scan the account that owns the token
-  accessguide scans         list scans saved in the database
-  accessguide summary ID    print the counts for one saved scan
+Commands:
+  accessguide scan              scan the account that owns the token
+  accessguide scan --org NAME   scan an organisation
+  accessguide scans             list scans saved in the database
+  accessguide summary ID        print the counts for one saved scan
+  accessguide access ID         effective access per person per repo, with paths
+  accessguide findings ID       run the finding rules on a saved scan
 
 Later phases add report, review and apply.
 """
@@ -12,6 +15,8 @@ from __future__ import annotations
 
 import argparse
 import json
+from collections import Counter
+from datetime import datetime, timezone
 import logging
 import sys
 from pathlib import Path
@@ -22,7 +27,11 @@ from accessguide import __version__
 from accessguide.config import default_cache_dir, default_db_path, default_scan_dir, load_token, token_kind
 from accessguide.connectors.github.cache import ResponseCache
 from accessguide.connectors.github.client import GitHubClient, GitHubError
+from accessguide.connectors.github.org_scanner import OrgScanner
 from accessguide.connectors.github.scanner import AccountScanner, scan_summary
+from accessguide.findings import FINDING_TYPES, run_findings
+from accessguide.findings.context import Thresholds
+from accessguide.graph.access import describe_path, effective_access, identities_by_id, resources_by_id, resolve_paths
 from accessguide.db import init_db, make_engine, session_factory
 from accessguide.model.schema import Scan
 from accessguide.redact import install_redaction
@@ -71,8 +80,13 @@ def cmd_scan(args: argparse.Namespace) -> int:
     progress = (lambda msg: print(msg, file=sys.stderr)) if not args.quiet else None
     with Session() as session:
         try:
-            scan = AccountScanner(client, session, progress=progress, repo_limit=args.limit,
-                                  include_forks=not args.skip_forks).run()
+            options = dict(progress=progress, repo_limit=args.limit, include_forks=not args.skip_forks)
+            if args.org:
+                scan = OrgScanner(client, session, args.org, **options).run()
+                # Work out team, nested team, base and owner paths right away.
+                resolve_paths(session, scan)
+            else:
+                scan = AccountScanner(client, session, **options).run()
         except GitHubError as err:
             # Most often a bad or expired token on the very first call.
             print(f"Scan failed: {err}", file=sys.stderr)
@@ -116,6 +130,72 @@ def cmd_summary(args: argparse.Namespace) -> int:
     return 0
 
 
+def _open_scan(args: argparse.Namespace):
+    """Open the database and load one scan, or exit with a message."""
+    engine = make_engine(args.db)
+    init_db(engine)
+    session = session_factory(engine)()
+    scan = session.get(Scan, args.scan_id)
+    if scan is None:
+        print(f"No scan with id {args.scan_id}", file=sys.stderr)
+        raise SystemExit(1)
+    return session, scan
+
+
+def cmd_access(args: argparse.Namespace) -> int:
+    """Print effective access per identity per repo with every path."""
+    session, scan = _open_scan(args)
+    idents, res = identities_by_id(session, scan.id), resources_by_id(session, scan.id)
+    lines = [ln for ln in effective_access(session, scan.id, resource_kinds=("repo",))
+             if not args.repo or res[ln.resource_id].name.endswith(args.repo)]
+    lines.sort(key=lambda ln: (res[ln.resource_id].name, idents[ln.identity_id].kind, idents[ln.identity_id].name))
+    current = None
+    for ln in lines:
+        repo = res[ln.resource_id].name
+        if repo != current:
+            print(f"\n{repo}")
+            current = repo
+        who = idents[ln.identity_id]
+        state = " (pending)" if ln.state == "pending" else ""
+        paths = "; ".join(describe_path(p) for p in ln.paths)
+        print(f"  {who.name:<40} {ln.level:<9}{state}  via {paths}")
+    return 0
+
+
+def _parse_date(value: str | None) -> datetime | None:
+    if not value:
+        return None
+    return datetime.fromisoformat(value).replace(tzinfo=timezone.utc)
+
+
+def cmd_findings(args: argparse.Namespace) -> int:
+    """Run the 12 rules, save the findings and print them."""
+    session, scan = _open_scan(args)
+    t = Thresholds(dormant_days=args.dormant_days, stale_secret_days=args.secret_days,
+                   stale_key_days=args.key_days)
+    as_of = _parse_date(args.as_of)
+    rows = run_findings(session, scan, t, as_of)
+    idents, res = identities_by_id(session, scan.id), resources_by_id(session, scan.id)
+    clock = (as_of or scan.started_at).date().isoformat()
+    print(f"{len(rows)} findings on scan {scan.id} (clock {clock}{', shifted with --as-of' if as_of else ''})\n")
+    for f in rows:
+        who = idents[f.identity_id].name if f.identity_id else "-"
+        where = res[f.resource_id].name if f.resource_id else "-"
+        print(f"  {f.severity:<7} {f.type:<28} {who:<35} {where}")
+    counts = Counter(f.type for f in rows)
+    print("\nBy type")
+    for t_name in FINDING_TYPES:
+        print(f"  {t_name:<28} {counts.get(t_name, 0)}")
+    out_dir = Path(args.out) if args.out else default_scan_dir()
+    out_dir.mkdir(parents=True, exist_ok=True)
+    out_file = out_dir / f"scan_{scan.id}_findings_summary.json"
+    out_file.write_text(json.dumps({"scan_id": scan.id, "clock": clock, "clock_shifted": as_of is not None,
+                                    "thresholds": t.__dict__, "by_type": {k: counts.get(k, 0) for k in FINDING_TYPES},
+                                    "by_severity": dict(Counter(f.severity for f in rows))}, indent=2))
+    print(f"\nSaved counts to {out_file} (contains no names).")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="accessguide", description="Usage aware access reviews for GitHub.")
     parser.add_argument("--version", action="version", version=f"accessguide {__version__}")
@@ -123,7 +203,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("-v", "--verbose", action="store_true", help="log each request")
     sub = parser.add_subparsers(dest="command", required=True)
 
-    scan = sub.add_parser("scan", help="scan the account that owns GITHUB_TOKEN")
+    scan = sub.add_parser("scan", help="scan your account, or an org with --org")
+    scan.add_argument("--org", help="scan this organisation instead of your own account")
     scan.add_argument("--no-cache", action="store_true", help="ignore the ETag cache")
     scan.add_argument("--limit", type=int, help="scan only the first N repos (for a quick test)")
     scan.add_argument("--skip-forks", action="store_true", help="leave out forked repos")
@@ -133,6 +214,20 @@ def build_parser() -> argparse.ArgumentParser:
 
     scans = sub.add_parser("scans", help="list saved scans")
     scans.set_defaults(func=cmd_scans)
+
+    access = sub.add_parser("access", help="effective access per person per repo, with paths")
+    access.add_argument("scan_id", type=int)
+    access.add_argument("--repo", help="only repos whose name ends with this")
+    access.set_defaults(func=cmd_access)
+
+    findings = sub.add_parser("findings", help="run the finding rules on a saved scan")
+    findings.add_argument("scan_id", type=int)
+    findings.add_argument("--as-of", help="evaluate as if today were this date (YYYY-MM-DD)")
+    findings.add_argument("--dormant-days", type=int, default=Thresholds.dormant_days)
+    findings.add_argument("--secret-days", type=int, default=Thresholds.stale_secret_days)
+    findings.add_argument("--key-days", type=int, default=Thresholds.stale_key_days)
+    findings.add_argument("--out", help="folder for the counts JSON (default .accessguide/scans)")
+    findings.set_defaults(func=cmd_findings)
 
     summary = sub.add_parser("summary", help="print counts for a saved scan")
     summary.add_argument("scan_id", type=int)

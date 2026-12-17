@@ -3,6 +3,8 @@
 GitHub repo roles, from lowest to highest: read, triage, write, maintain, admin.
 "use" is for credentials such as Actions secrets: they are available to
 workflows in a repo but do not have a role of their own.
+"member" is for membership of an org or a team, which on its own grants
+nothing; the repo access it leads to is stored on separate edges.
 """
 
 from __future__ import annotations
@@ -10,6 +12,7 @@ from __future__ import annotations
 LEVEL_RANK: dict[str, int] = {
     "none": 0,
     "use": 1,
+    "member": 5,   # membership of an org or a team; access to repos comes through other edges
     "read": 10,
     "triage": 20,
     "write": 30,

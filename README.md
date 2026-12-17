@@ -2,7 +2,13 @@
 
 Find stale and risky access in a GitHub organisation, see how each person got it, and decide what to keep or remove with a reason for every line.
 
-> **Status: Phase 1 (GitHub connector).** The read only scanner for a personal account, the shared data model and the `scan` command are built and tested against a fake GitHub API. They have not yet been run on a real account. Findings, recommendations and the web app are not built yet. The [Build status](#build-status) table is the source of truth for what works today.
+> **Status: Phase 2a.** Built and tested on synthetic data:
+> - read only scanning of a personal account or an organisation
+> - the shared data model
+> - access paths (direct, team, nested team, base permission, owner)
+> - the access graph and the 12 finding rules
+>
+> Nothing has been run on a real account or org yet. Recommendations and the web app are not built. The [Build status](#build-status) table is the source of truth for what works today.
 
 ## The problem
 
@@ -53,17 +59,17 @@ These come from GitHub itself, and the tool will state them in its output:
 All code lives in the `accessguide/` package. Folders marked (later) do not exist yet.
 
 ```
-connectors/   github/, aws/    read only API clients, caching, rate limit handling (aws later)
+connectors/   github/, aws/    read only API clients for accounts and orgs (aws later)
 model/        unified schema   Identity, Resource, Permission edge, Path, Activity,
                                Finding, Recommendation, Decision, Action
-graph/        (later) NetworkX graph   effective access and access path queries
-findings/     (later) one module per finding type, each with tests
+graph/        NetworkX graph   effective access and access path queries
+findings/     one module per finding type, each with tests
 recommend/    (later) scoring, thresholds, reasons, peer comparison
 review/       (later) queue, decisions, labels export
 actions/      (later) dry run and apply, action log
 app/          (later) FastAPI + Jinja + HTMX pages, Cytoscape.js graph view
 cli/          accessguide scan (report, review, apply later)
-eval/         (later) test org check, public org study, pilot analysis
+eval/         (planned) test org check, public org study, pilot analysis
 docs/         PRD, competitors, decision log, study plans
 ```
 
@@ -90,8 +96,9 @@ Every number in this README will come from a file in `results/`. If something ha
 | Phase | Deliverable | Status |
 |---|---|---|
 | 0 | README, PRD, competitor table, security notes | done |
-| 1 | GitHub connector, unified schema, database, `scan` CLI | code and 33 tests done; real account scan not run yet ([notes](docs/phase1_notes.md)) |
-| 2 | Effective access, paths, graph, findings, test org (E1) | not started |
+| 1 | GitHub connector, unified schema, database, `scan` CLI | code and tests done; real account scan not run yet ([notes](docs/phase1_notes.md)) |
+| 2a | Org scan, effective access, paths, graph, 12 findings | code and tests done on a synthetic org ([notes](docs/phase2_notes.md)) |
+| 2b | Test org with planted cases, E1 | not started ([plan](eval/test_org/README.md)) |
 | 3 | Recommendations with reasons, `report` | not started |
 | 4 | Web app: review queue, line detail, graph view, demo mode | not started |
 | 5 | Safe apply: dry run, confirmation, action log | not started |
@@ -109,13 +116,22 @@ Needs Python 3.11 or later and a read only fine grained token (exact permissions
 git clone https://github.com/Pakkabhabad18/accessguide
 cd accessguide
 pip install -e ".[dev]"
-pytest -q                      # 33 tests, no network or token needed
+pytest -q                      # 52 tests, no network or token needed
 export GITHUB_TOKEN=github_pat_...
 accessguide scan               # scans repos owned by the token's account
+accessguide scan --org NAME    # scans an organisation
 accessguide scans              # lists saved scans
+accessguide access 1           # each person's level on each repo, and how they got it
+accessguide findings 1         # runs the 12 finding rules
 ```
 
-The scan prints counts of repos, identities (people, deploy keys, secrets), access edges by path and level, activity rows, branch protection states, API requests and any endpoint skipped for a missing permission. Data stays in the local `.accessguide/` folder.
+The scan prints counts of:
+- repos and identities (people, deploy keys, apps, secrets)
+- access edges by path and level
+- activity rows and branch protection states
+- API requests, and any endpoint skipped for a missing permission
+
+`access` lists every person on every repo with all paths, for example `team backend inside platform; platform has write`. `findings` saves typed findings with evidence (dates, paths, source endpoint) and accepts `--as-of DATE` to shift the clock. Data stays in the local `.accessguide/` folder.
 
 ## Security
 
@@ -126,6 +142,8 @@ Scanning is read only. Tokens are never written to disk. Secret values are never
 - [Product requirements (draft)](docs/PRD.md)
 - [Competitor comparison](docs/competitors.md)
 - [Phase 1 notes](docs/phase1_notes.md)
+- [Phase 2 notes](docs/phase2_notes.md)
+- [Test org plan](eval/test_org/README.md)
 - [Decision log](docs/decision_log.md)
 - [Project log](docs/PROJECT_LOG.md)
 

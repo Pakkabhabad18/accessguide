@@ -121,6 +121,16 @@ class PermissionEdge(Base):
     #   invitation     invited but not yet accepted (state = "pending")
     #   deploy_key     an SSH key attached to the repo
     #   repo_secret    an Actions secret stored on the repo
+    # Organisation paths (Phase 2):
+    #   org_owner      org owners have admin on every repo
+    #   base           the org's base permission, for every member
+    #   team           a team the person is an immediate member of has access
+    #   nested_team    a parent (or grandparent ...) of the person's team has access
+    #   unexplained    GitHub reports a level that no stored path accounts for
+    #   org_member, team_member   membership edges to the org or a team
+    #   app_install    a GitHub App installed on the org
+    #   org_secret     an Actions secret stored on the org
+    #   approved_pat   a fine grained token approved for the org
     path_type: Mapped[str] = mapped_column(String(30))
     path_detail: Mapped[dict] = mapped_column(JSON, default=dict)
     state: Mapped[str] = mapped_column(String(20), default="active")   # or "pending"

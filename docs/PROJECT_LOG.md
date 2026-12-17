@@ -13,3 +13,6 @@ Dated entries of what was done and what changed.
 - Phase 1 built: read only GitHub client (GET and read only GraphQL only, ETag cache, pagination, rate limit handling, request counts), unified schema, SQLite setup, account scanner, `scan`, `scans` and `summary` commands, token redaction, GitHub Actions CI.
 - 33 tests pass against a fake GitHub API with synthetic data.
 - Not run yet: a real scan of the account. Waiting for the read only token.
+- Phase 2a built: org scanner, path resolution (owner, base, team, nested team, direct, unexplained), effective access, NetworkX graph, 12 finding rules with thresholds and a scan time clock, `scan --org`, `access` and `findings` commands.
+- Synthetic org test: 14 of 14 planted findings found, plus the base permission case in its own test; 0 unexpected; 0 of 3 healthy people flagged. 52 tests pass.
+- Phase 2b (real test org and E1) waits for the `accessguide-lab` org and test accounts.

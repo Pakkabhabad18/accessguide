@@ -2,7 +2,7 @@
 
 AccessGuide reads sensitive information about who can access what. These rules apply to every phase. A change that breaks one of them is a bug.
 
-> **Status:** Phase 1. Rules 1, 3, 4 and 9 are enforced in code and tested: [tests/test_client.py](tests/test_client.py) (no writes, token not in cache), [tests/test_redact.py](tests/test_redact.py) (token redaction), [tests/test_mapper.py](tests/test_mapper.py) (no key material, secret names and dates only, webhook host only) and [tests/test_scan.py](tests/test_scan.py) (scan sends only GET and read only GraphQL; summary has no names). Rules 2, 5 and 6 apply from Phase 5.
+> **Status:** Phase 2a. Rules 1, 3, 4 and 9 are enforced in code and tested: [tests/test_client.py](tests/test_client.py) (no writes, token not in cache), [tests/test_redact.py](tests/test_redact.py) (token redaction), [tests/test_mapper.py](tests/test_mapper.py) (no key material, secret names and dates only, webhook host only) and [tests/test_scan.py](tests/test_scan.py) (scan sends only GET and read only GraphQL; summary has no names). Rules 2, 5 and 6 apply from Phase 5.
 
 ## Rules
 
@@ -46,6 +46,8 @@ Resource owner: the organisation, for example `accessguide-lab`. The org may nee
 | Administration | Read | GitHub App installations and org settings such as the base permission | `GET /orgs/{org}/installations`, `GET /orgs/{org}` |
 | Secrets | Read | Org level Actions secret names and dates only | `GET /orgs/{org}/actions/secrets` |
 | Personal access tokens | Read | Fine grained tokens approved for the org (org owners only) | `GET /orgs/{org}/personal-access-tokens` |
+
+Phase 2a code calls all of these. A missing permission skips that endpoint and the scan summary names the permission.
 
 **To be verified in Phase 1 and 2:** the permission for `GET /orgs/{org}/installations`, `GET /orgs/{org}` and `GET /orgs/{org}/personal-access-tokens` was not confirmed against GitHub's table during Phase 0. The connector will log the `X-Accepted-GitHub-Permissions` response header GitHub sends with each response. That will confirm each permission from a real response, and this table will be corrected if needed.
 

@@ -236,3 +236,141 @@ def activity_from_graphql(data: dict) -> dict[str, dict[str, tuple[datetime, int
         for c in (issue.get("comments") or {}).get("nodes") or []:
             add((c.get("author") or {}).get("login"), "comment", c.get("createdAt"))
     return out
+
+
+# Organisation mapping (Phase 2)
+
+def org_resource(org: dict) -> dict:
+    """Resource fields for an organisation. default_repository_permission is
+    the base permission every member gets on every repo."""
+    return {
+        "kind": "org",
+        "external_id": str(org["id"]),
+        "name": org["login"],
+        "attrs": {
+            "base_permission": normalise_level(org.get("default_repository_permission") or "none"),
+            "plan": (org.get("plan") or {}).get("name"),
+            "two_factor_requirement_enabled": org.get("two_factor_requirement_enabled"),
+            "members_can_create_repositories": org.get("members_can_create_repositories"),
+            "created_at": org.get("created_at"),
+        },
+    }
+
+
+def team_resource(team: dict, org_login: str) -> dict:
+    """Resource fields for a team. Teams are stored as resources that people
+    are members of; the repos a team can reach are kept in attrs["repos"]."""
+    parent = team.get("parent") or {}
+    return {
+        "kind": "team",
+        "external_id": str(team["id"]),
+        "name": f"{org_login}/{team['slug']}",
+        "attrs": {
+            "slug": team["slug"],
+            "parent_slug": parent.get("slug"),
+            "privacy": team.get("privacy"),
+            "repos": {},           # repo full name -> level, filled by the scanner
+            "member_count": 0,
+        },
+    }
+
+
+def team_repo_level(repo: dict) -> str:
+    """Level a team has on a repo, from GET /teams/{slug}/repos."""
+    if repo.get("role_name"):
+        return normalise_level(repo["role_name"])
+    return level_from_permissions(repo.get("permissions"))
+
+
+def app_installation(inst: dict) -> tuple[dict, dict]:
+    """(identity, edge) for a GitHub App installed on the org.
+
+    The edge level is the strongest repo level among the app's permissions
+    (for example contents: write gives write). repository_selection "all"
+    means every current and future repo.
+    """
+    perms = inst.get("permissions") or {}
+    levels = [normalise_level(v) for v in perms.values()]
+    level = highest_level(levels)
+    app = inst.get("app_slug") or str(inst.get("app_id"))
+    ident = {
+        "kind": "github_app",
+        "external_id": str(inst["id"]),
+        "name": app,
+        "is_human": False,
+        "attrs": {
+            "app_slug": inst.get("app_slug"),
+            "repository_selection": inst.get("repository_selection"),
+            "permissions": perms,
+            "created_at": inst.get("created_at"),
+            "updated_at": inst.get("updated_at"),
+            "suspended_at": inst.get("suspended_at"),
+        },
+    }
+    e = edge(level, "app_install", "GET /orgs/{org}/installations",
+             granted_at=parse_time(inst.get("created_at")),
+             detail={"repository_selection": inst.get("repository_selection")})
+    return ident, e
+
+
+def highest_level(levels: list[str]) -> str:
+    """Highest of several levels (local helper to avoid a circular import)."""
+    return max(levels, key=rank) if levels else "none"
+
+
+def org_secret(secret: dict, org_login: str) -> tuple[dict, dict]:
+    """(identity, edge) for an org Actions secret: name, dates and which
+    repos can use it (visibility all, private or selected)."""
+    ident = {
+        "kind": "actions_secret",
+        "external_id": f"{org_login}:{secret['name']}",
+        "name": f"{secret['name']} ({org_login})",
+        "is_human": False,
+        "attrs": {"created_at": secret.get("created_at"), "updated_at": secret.get("updated_at"),
+                  "visibility": secret.get("visibility"), "scope": "org"},
+    }
+    e = edge("use", "org_secret", "GET /orgs/{org}/actions/secrets", granted_at=parse_time(secret.get("created_at")),
+             detail={"visibility": secret.get("visibility")})
+    return ident, e
+
+
+def org_invitation(inv: dict) -> tuple[dict, dict]:
+    """(identity, edge) for a pending org invitation."""
+    login = inv.get("login")
+    if login:
+        ident = {"kind": "user", "external_id": str(inv.get("id_user") or inv.get("invitee_id") or f"login:{login}"),
+                 "name": login, "is_human": True, "attrs": {}}
+    else:
+        ident = {"kind": "user", "external_id": f"org-invite:{inv['id']}", "name": "(email invitation)",
+                 "is_human": True, "attrs": {"email_invite": True}}
+    role = inv.get("role") or "direct_member"
+    level = "admin" if role == "admin" else "member"
+    e = edge(level, "invitation", "GET /orgs/{org}/invitations", state="pending",
+             granted_at=parse_time(inv.get("created_at")),
+             detail={"invitation_id": inv["id"], "role": role, "inviter": (inv.get("inviter") or {}).get("login")})
+    return ident, e
+
+
+def approved_pat(pat: dict, org_login: str) -> tuple[dict, dict]:
+    """(identity, edge) for a fine grained token approved for the org.
+    Only metadata is returned by GitHub; never the token itself."""
+    owner = (pat.get("owner") or {}).get("login")
+    perms = pat.get("permissions") or {}
+    repo_levels = [normalise_level(v) for v in (perms.get("repository") or {}).values()]
+    org_levels = [normalise_level(v) for v in (perms.get("organization") or {}).values()]
+    level = highest_level(repo_levels + org_levels)
+    ident = {
+        "kind": "fine_grained_pat",
+        "external_id": str(pat["id"]),
+        "name": f"token {pat.get('token_name') or pat['id']} of {owner}",
+        "is_human": False,
+        "attrs": {"owner": owner, "repository_selection": pat.get("repository_selection"),
+                  "permissions": perms, "token_expired": pat.get("token_expired"),
+                  "token_expires_at": pat.get("token_expires_at"),
+                  "token_last_used_at": pat.get("token_last_used_at"),
+                  "access_granted_at": pat.get("access_granted_at")},
+    }
+    e = edge(level, "approved_pat", "GET /orgs/{org}/personal-access-tokens",
+             granted_at=parse_time(pat.get("access_granted_at")),
+             detail={"repository_selection": pat.get("repository_selection")})
+    return ident, e
