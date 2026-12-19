@@ -4,7 +4,7 @@ E1 asks: does AccessGuide find every planted problem, and leave the healthy case
 
 The ground truth is in [spec.json](spec.json) (and [spec_base_write.json](spec_base_write.json) for case 9). It was written before the org was scanned.
 
-**Status:** not set up yet.
+**Status:** partly set up. See [setup_log.md](setup_log.md).
 
 ## Accounts and roles
 
