@@ -1,0 +1,30 @@
+{
+  "org": "accessguide-lab",
+  "note": "Planted ground truth for E1. Written before the test org was scanned. Test data only. Fill in the account logins once the test accounts exist.",
+  "accounts": {
+    "owner": "Pakkabhabad18",
+    "t1": "TODO-t1-login",
+    "t2": "TODO-t2-login",
+    "t3": "TODO-t3-login",
+    "t4": "TODO-t4-login",
+    "app": "TODO-app-slug"
+  },
+  "planted": [
+    {"id": "1",  "type": "DORMANT_ADMIN",              "identity": "t1", "resource": "accessguide-lab/lab-api", "clock_offset_days": 0},
+    {"id": "2",  "type": "OUTSIDE_COLLABORATOR_STALE", "identity": "t2", "resource": "accessguide-lab/lab-api", "clock_offset_days": 0},
+    {"id": "2b", "type": "OVER_PRIVILEGED",            "identity": "t2", "resource": "accessguide-lab/lab-api", "clock_offset_days": 0},
+    {"id": "3",  "type": "INDIRECT_ONLY_ACCESS",       "identity": "t3", "resource": "accessguide-lab/lab-api", "clock_offset_days": 0},
+    {"id": "3b", "type": "OVER_PRIVILEGED",            "identity": "t3", "resource": "accessguide-lab/lab-api", "clock_offset_days": 0},
+    {"id": "4",  "type": "STALE_DEPLOY_KEY",           "identity": "lab-deploy-key (accessguide-lab/lab-api)", "resource": "accessguide-lab/lab-api", "clock_offset_days": 91},
+    {"id": "5",  "type": "BROAD_APP_INSTALL",          "identity": "app", "resource": "accessguide-lab", "clock_offset_days": 0},
+    {"id": "6",  "type": "STALE_SECRET",               "identity": "PLANTED_TEST_SECRET (accessguide-lab/lab-api)", "resource": "accessguide-lab/lab-api", "clock_offset_days": 366},
+    {"id": "7",  "type": "UNPROTECTED_DEFAULT_BRANCH", "identity": null, "resource": "accessguide-lab/lab-api", "clock_offset_days": 0},
+    {"id": "8",  "type": "STALE_INVITATION",           "identity": "(email invitation)", "resource": "accessguide-lab", "clock_offset_days": 8},
+    {"id": "10", "type": "PEER_OUTLIER",               "identity": "t1", "resource": "accessguide-lab/lab-api", "clock_offset_days": 0}
+  ],
+  "healthy": [
+    {"id": "H1", "identity": "owner", "resource": "accessguide-lab/lab-api"},
+    {"id": "H2", "identity": null,    "resource": "accessguide-lab/lab-docs"},
+    {"id": "H3", "identity": "t4",    "resource": "accessguide-lab/lab-api"}
+  ]
+}

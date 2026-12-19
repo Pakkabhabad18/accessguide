@@ -1,0 +1,9 @@
+{
+  "org": "accessguide-lab",
+  "note": "Case 9: second scan after the org base permission is set to write. Test data only.",
+  "accounts": {},
+  "planted": [
+    {"id": "9", "type": "BASE_PERMISSION_TOO_HIGH", "identity": null, "resource": "accessguide-lab", "clock_offset_days": 0}
+  ],
+  "healthy": []
+}

@@ -83,7 +83,7 @@ Every number in this README will come from a file in `results/`. If something ha
 
 | ID | Question | Data | Status |
 |---|---|---|---|
-| E1 | Does it find the planted problems and leave healthy cases alone? | Test org with planted cases (synthetic, labelled as such) | not run |
+| E1 | Does it find the planted problems and leave healthy cases alone? | Test org with planted cases (test data, labelled as such) | not run; code checked on a made up org in [results/e0_synthetic_org](results/e0_synthetic_org/README.md) |
 | E2 | How common is stale access? | 100 to 200 public orgs, GitHub API and GH Archive, aggregates only | not run |
 | E3 | Do owners agree with the recommendations? | Pilot owner decisions | not run |
 | E4 | Does it save review time? | Timed pilot task vs GitHub settings pages | not run |
@@ -98,7 +98,7 @@ Every number in this README will come from a file in `results/`. If something ha
 | 0 | README, PRD, competitor table, security notes | done |
 | 1 | GitHub connector, unified schema, database, `scan` CLI | code and tests done; real account scan not run yet ([notes](docs/phase1_notes.md)) |
 | 2a | Org scan, effective access, paths, graph, 12 findings | code and tests done on a synthetic org ([notes](docs/phase2_notes.md)) |
-| 2b | Test org with planted cases, E1 | not started ([plan](eval/test_org/README.md)) |
+| 2b | Test org with planted cases, E1 | evaluator, ground truth spec and scan workflow ready; test org not set up, E1 not run ([plan](eval/test_org/README.md)) |
 | 3 | Recommendations with reasons, `report` | not started |
 | 4 | Web app: review queue, line detail, graph view, demo mode | not started |
 | 5 | Safe apply: dry run, confirmation, action log | not started |
@@ -116,7 +116,7 @@ Needs Python 3.11 or later and a read only fine grained token (exact permissions
 git clone https://github.com/Pakkabhabad18/accessguide
 cd accessguide
 pip install -e ".[dev]"
-pytest -q                      # 52 tests, no network or token needed
+pytest -q                      # 55 tests, no network or token needed
 export GITHUB_TOKEN=github_pat_...
 accessguide scan               # scans repos owned by the token's account
 accessguide scan --org NAME    # scans an organisation
@@ -130,6 +130,8 @@ The scan prints counts of:
 - access edges by path and level
 - activity rows and branch protection states
 - API requests, and any endpoint skipped for a missing permission
+
+A scan can also run on GitHub Actions with the token kept as a repository secret: see the `scan` workflow and [SECURITY.md](SECURITY.md).
 
 `access` lists every person on every repo with all paths, for example `team backend inside platform; platform has write`. `findings` saves typed findings with evidence (dates, paths, source endpoint) and accepts `--as-of DATE` to shift the clock. Data stays in the local `.accessguide/` folder.
 

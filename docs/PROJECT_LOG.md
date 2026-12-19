@@ -16,3 +16,11 @@ Dated entries of what was done and what changed.
 - Phase 2a built: org scanner, path resolution (owner, base, team, nested team, direct, unexplained), effective access, NetworkX graph, 12 finding rules with thresholds and a scan time clock, `scan --org`, `access` and `findings` commands.
 - Synthetic org test: 14 of 14 planted findings found, plus the base permission case in its own test; 0 unexpected; 0 of 3 healthy people flagged. 52 tests pass.
 - Phase 2b (real test org and E1) waits for the `accessguide-lab` org and test accounts.
+
+## 2026-12-19
+
+- Phase 2b prepared: E1 evaluator with a clock per planted case, ground truth spec for `accessguide-lab` (11 planted cases, 3 healthy) and for case 9, `e1` command, `findings --counts-only`.
+- `scan` workflow on GitHub Actions: reads the token from a repo secret, prints counts only.
+- PEER_OUTLIER now counts child team members as team members.
+- Synthetic check: results/e0_synthetic_org (made up data). 55 tests pass.
+- Not yet done: test org and test accounts, real account scan, E1.

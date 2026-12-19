@@ -254,7 +254,8 @@ class GitHubClient:
             # Partial data can still be useful; only fail when there is none.
             if not payload.get("data"):
                 raise GitHubError(200, "/graphql", messages)
-            log.warning("GraphQL returned partial data: %s", messages)
+            # Count only: GraphQL messages can name private repos, and logs may be shared.
+            log.warning("GraphQL returned partial data (%d errors)", len(payload["errors"]))
         return payload.get("data") or {}
 
     def _raise(self, response: httpx.Response, url: str) -> None:

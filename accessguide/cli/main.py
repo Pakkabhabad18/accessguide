@@ -7,6 +7,7 @@ Commands:
   accessguide summary ID        print the counts for one saved scan
   accessguide access ID         effective access per person per repo, with paths
   accessguide findings ID       run the finding rules on a saved scan
+  accessguide e1 ID --spec F    evaluation E1 against a planted ground truth spec
 
 Later phases add report, review and apply.
 """
@@ -178,7 +179,7 @@ def cmd_findings(args: argparse.Namespace) -> int:
     idents, res = identities_by_id(session, scan.id), resources_by_id(session, scan.id)
     clock = (as_of or scan.started_at).date().isoformat()
     print(f"{len(rows)} findings on scan {scan.id} (clock {clock}{', shifted with --as-of' if as_of else ''})\n")
-    for f in rows:
+    for f in ([] if args.counts_only else rows):
         who = idents[f.identity_id].name if f.identity_id else "-"
         where = res[f.resource_id].name if f.resource_id else "-"
         print(f"  {f.severity:<7} {f.type:<28} {who:<35} {where}")
@@ -193,6 +194,22 @@ def cmd_findings(args: argparse.Namespace) -> int:
                                     "thresholds": t.__dict__, "by_type": {k: counts.get(k, 0) for k in FINDING_TYPES},
                                     "by_severity": dict(Counter(f.severity for f in rows))}, indent=2))
     print(f"\nSaved counts to {out_file} (contains no names).")
+    return 0
+
+
+def cmd_e1(args: argparse.Namespace) -> int:
+    """Evaluate a test org scan against its planted ground truth."""
+    from accessguide.evaluation.e1 import evaluate, load_spec, write_note
+    session, scan = _open_scan(args)
+    spec = load_spec(args.spec)
+    result = evaluate(session, scan, spec, base_clock=_parse_date(args.clock))
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "result.json").write_text(json.dumps(result, indent=2))
+    write_note(result, out / "README.md", args.label)
+    print(f"Planted found {result['planted_found']} of {result['planted_cases']}; "
+          f"healthy flagged {result['healthy_flagged']} of {result['healthy_cases']}; "
+          f"unplanned findings {len(result['unplanned_findings'])}. Written to {out}/")
     return 0
 
 
@@ -227,7 +244,17 @@ def build_parser() -> argparse.ArgumentParser:
     findings.add_argument("--secret-days", type=int, default=Thresholds.stale_secret_days)
     findings.add_argument("--key-days", type=int, default=Thresholds.stale_key_days)
     findings.add_argument("--out", help="folder for the counts JSON (default .accessguide/scans)")
+    findings.add_argument("--counts-only", action="store_true",
+                          help="print counts only, no names (for shared logs such as CI)")
     findings.set_defaults(func=cmd_findings)
+
+    e1 = sub.add_parser("e1", help="evaluation E1: planted cases found, healthy cases flagged")
+    e1.add_argument("scan_id", type=int)
+    e1.add_argument("--spec", required=True, help="ground truth spec JSON, e.g. eval/test_org/spec.json")
+    e1.add_argument("--clock", help="scan clock to use instead of the scan time (YYYY-MM-DD)")
+    e1.add_argument("--out", default="results/e1_test_org", help="folder for result.json and README.md")
+    e1.add_argument("--label", default="E1: test org planted cases")
+    e1.set_defaults(func=cmd_e1)
 
     summary = sub.add_parser("summary", help="print counts for a saved scan")
     summary.add_argument("scan_id", type=int)

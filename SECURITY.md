@@ -59,6 +59,16 @@ Source: GitHub Docs, [Permissions required for fine grained personal access toke
 - Store it only in your shell session: `export GITHUB_TOKEN=...`. Don't put it in a `.env` file inside the repo. `.gitignore` excludes `.env` anyway, as a second safeguard.
 - Revoke it when the scan work is done.
 
+## Scanning from GitHub Actions
+
+The `scan` workflow (`.github/workflows/scan.yml`) can run a scan on GitHub's servers, so a scan doesn't need a terminal.
+
+- **The token is a repository secret.** The repo owner pastes it in Settings, Secrets and variables, Actions, under `ACCESSGUIDE_ACCOUNT_TOKEN` (own account) or `ACCESSGUIDE_LAB_TOKEN` (test org). GitHub stores it encrypted and masks it in logs. AccessGuide never writes it anywhere, and the workflow unsets it as soon as the scan ends.
+- **Only people with write access can start it.** It runs on `workflow_dispatch` only. Pull requests from forks never get the secrets.
+- **Logs and artifacts hold counts, not names.** Scans run with `-q`, findings with `--counts-only`, and GraphQL errors are logged as a count. The only exception is the E1 result for `accessguide-lab`, whose accounts are test accounts.
+- **Artifacts are deleted after 7 days.** The database never leaves the runner.
+- **The tradeoff:** a stored token is more exposed than one typed at a prompt. That's why it is read only, expires in 30 days or less, and is limited to one account or the test org.
+
 ## Write token (Phase 5, test org only)
 
 Not needed until Phase 5. It will be a separate fine grained token with write permission limited to the test org. The exact permissions will be listed here when the apply feature is built.

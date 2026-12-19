@@ -1,0 +1,220 @@
+{
+  "scan_id": 1,
+  "org": "acme (synthetic)",
+  "scan_clock": "2026-12-17",
+  "clock_offsets_used": [
+    0
+  ],
+  "thresholds": {
+    "dormant_days": 90,
+    "stale_key_days": 90,
+    "stale_secret_days": 365,
+    "stale_invite_days": 7,
+    "active_repo_days": 90,
+    "min_peer_group": 3,
+    "peer_share": 0.5
+  },
+  "planted_cases": 14,
+  "planted_found": 14,
+  "recall": 1.0,
+  "recall_by_type": {
+    "DORMANT_WRITE": {
+      "planted": 2,
+      "found": 2,
+      "recall": 1.0
+    },
+    "DORMANT_ADMIN": {
+      "planted": 2,
+      "found": 2,
+      "recall": 1.0
+    },
+    "OVER_PRIVILEGED": {
+      "planted": 2,
+      "found": 2,
+      "recall": 1.0
+    },
+    "OUTSIDE_COLLABORATOR_STALE": {
+      "planted": 1,
+      "found": 1,
+      "recall": 1.0
+    },
+    "INDIRECT_ONLY_ACCESS": {
+      "planted": 1,
+      "found": 1,
+      "recall": 1.0
+    },
+    "PEER_OUTLIER": {
+      "planted": 1,
+      "found": 1,
+      "recall": 1.0
+    },
+    "STALE_DEPLOY_KEY": {
+      "planted": 1,
+      "found": 1,
+      "recall": 1.0
+    },
+    "BROAD_APP_INSTALL": {
+      "planted": 1,
+      "found": 1,
+      "recall": 1.0
+    },
+    "STALE_SECRET": {
+      "planted": 1,
+      "found": 1,
+      "recall": 1.0
+    },
+    "UNPROTECTED_DEFAULT_BRANCH": {
+      "planted": 1,
+      "found": 1,
+      "recall": 1.0
+    },
+    "STALE_INVITATION": {
+      "planted": 1,
+      "found": 1,
+      "recall": 1.0
+    }
+  },
+  "healthy_cases": 3,
+  "healthy_flagged": 0,
+  "false_flag_rate": 0.0,
+  "cases": [
+    {
+      "id": "s1",
+      "type": "BROAD_APP_INSTALL",
+      "identity": "ci-bot",
+      "resource": "acme",
+      "clock_offset_days": 0,
+      "found": true
+    },
+    {
+      "id": "s2",
+      "type": "DORMANT_ADMIN",
+      "identity": "frank",
+      "resource": "acme/api",
+      "clock_offset_days": 0,
+      "found": true
+    },
+    {
+      "id": "s3",
+      "type": "DORMANT_ADMIN",
+      "identity": "otto",
+      "resource": "acme",
+      "clock_offset_days": 0,
+      "found": true
+    },
+    {
+      "id": "s4",
+      "type": "DORMANT_WRITE",
+      "identity": "hank",
+      "resource": "acme/api",
+      "clock_offset_days": 0,
+      "found": true
+    },
+    {
+      "id": "s5",
+      "type": "DORMANT_WRITE",
+      "identity": "oscar",
+      "resource": "acme/api",
+      "clock_offset_days": 0,
+      "found": true
+    },
+    {
+      "id": "s6",
+      "type": "INDIRECT_ONLY_ACCESS",
+      "identity": "dana",
+      "resource": "acme/api",
+      "clock_offset_days": 0,
+      "found": true
+    },
+    {
+      "id": "s7",
+      "type": "OUTSIDE_COLLABORATOR_STALE",
+      "identity": "oscar",
+      "resource": "acme/api",
+      "clock_offset_days": 0,
+      "found": true
+    },
+    {
+      "id": "s8",
+      "type": "OVER_PRIVILEGED",
+      "identity": "dana",
+      "resource": "acme/api",
+      "clock_offset_days": 0,
+      "found": true
+    },
+    {
+      "id": "s9",
+      "type": "OVER_PRIVILEGED",
+      "identity": "zed",
+      "resource": "acme/docs",
+      "clock_offset_days": 0,
+      "found": true
+    },
+    {
+      "id": "s10",
+      "type": "PEER_OUTLIER",
+      "identity": "frank",
+      "resource": "acme/api",
+      "clock_offset_days": 0,
+      "found": true
+    },
+    {
+      "id": "s11",
+      "type": "STALE_DEPLOY_KEY",
+      "identity": "deploy (acme/api)",
+      "resource": "acme/api",
+      "clock_offset_days": 0,
+      "found": true
+    },
+    {
+      "id": "s12",
+      "type": "STALE_INVITATION",
+      "identity": "ivy",
+      "resource": "acme",
+      "clock_offset_days": 0,
+      "found": true
+    },
+    {
+      "id": "s13",
+      "type": "STALE_SECRET",
+      "identity": "LEGACY_TOKEN (acme)",
+      "resource": "acme",
+      "clock_offset_days": 0,
+      "found": true
+    },
+    {
+      "id": "s14",
+      "type": "UNPROTECTED_DEFAULT_BRANCH",
+      "identity": null,
+      "resource": "acme/api",
+      "clock_offset_days": 0,
+      "found": true
+    }
+  ],
+  "healthy": [
+    {
+      "id": "h1",
+      "identity": "erin",
+      "resource": "acme/api",
+      "flagged": false,
+      "flagged_types": []
+    },
+    {
+      "id": "h2",
+      "identity": "gina",
+      "resource": "acme/api",
+      "flagged": false,
+      "flagged_types": []
+    },
+    {
+      "id": "h3",
+      "identity": "olga",
+      "resource": "acme/api",
+      "flagged": false,
+      "flagged_types": []
+    }
+  ],
+  "unplanned_findings": [],
+  "findings_at_scan_clock": 14,
+  "data": "synthetic: tests/fake_org.py, made up for testing, not a real org"
+}

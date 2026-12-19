@@ -85,3 +85,21 @@ Each entry: the decision, the options considered, and why.
 - **Options:** one finding per line, chosen by priority; all matching findings.
 - **Chosen:** all matching findings. Phase 3 combines them into one recommendation per line.
 - **Why:** Findings are evidence. Merging them early would hide why a line was flagged.
+
+## D15. Scans can run on GitHub Actions with a secret token (2026-12-19)
+
+- **Options:** scans only from a terminal; a workflow that reads a repository secret.
+- **Chosen:** both. The workflow is started by hand, logs counts only, and keeps artifacts for 7 days.
+- **Why:** The maintainer doesn't have to keep a token in a terminal, and the token never passes through anyone else. The tradeoff (a stored token) is written down in SECURITY.md.
+
+## D16. E1 checks each planted case at its own clock (2026-12-19)
+
+- **Options:** one clock moved far forward; one clock per case.
+- **Chosen:** each case has a clock offset in the spec (0, +8, +91 or +366 days).
+- **Why:** A key or secret can't be backdated, but moving the clock a year forward also makes an active repo look idle. One clock can't test both kinds of case honestly.
+
+## D17. Peer groups include child team members (2026-12-19)
+
+- **Options:** immediate team members only; members of the team and its child teams.
+- **Chosen:** team and child teams.
+- **Why:** GitHub itself counts child team members as members of the parent, and child teams inherit the parent's repo access. A team's peers are everyone who gets that access through it.

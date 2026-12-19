@@ -1,0 +1,66 @@
+# Runs a read only scan on GitHub's servers, using a token stored as a
+# repository secret. The token is set once by the repo owner in
+# Settings > Secrets and variables > Actions, and is never printed,
+# written to a file or uploaded. Logs and artifacts hold counts only,
+# except E1 results for the test org, whose accounts are test accounts.
+# See SECURITY.md, "Scanning from GitHub Actions".
+
+name: scan
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "'account' for the token owner's repos, or 'accessguide-lab' for the test org"
+        default: account
+      spec:
+        description: "E1 spec to evaluate (test org only), e.g. eval/test_org/spec.json"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency: scan
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install
+        run: pip install -e .
+      - name: Scan, findings and E1 (no names in the log)
+        env:
+          # Inputs go through env, never pasted into the script, so a crafted
+          # input cannot run as shell code.
+          TARGET: ${{ inputs.target }}
+          SPEC: ${{ inputs.spec }}
+          ACCOUNT_TOKEN: ${{ secrets.ACCESSGUIDE_ACCOUNT_TOKEN }}
+          LAB_TOKEN: ${{ secrets.ACCESSGUIDE_LAB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          case "$TARGET" in
+            account)          export GITHUB_TOKEN="$ACCOUNT_TOKEN"; ORG_ARGS=() ;;
+            accessguide-lab)  export GITHUB_TOKEN="$LAB_TOKEN";     ORG_ARGS=(--org accessguide-lab) ;;
+            *) echo "target must be 'account' or 'accessguide-lab'"; exit 1 ;;
+          esac
+          if [ -z "$GITHUB_TOKEN" ]; then echo "The token secret for '$TARGET' is not set."; exit 1; fi
+          accessguide --db scan.db scan -q "${ORG_ARGS[@]}" --out out
+          unset GITHUB_TOKEN ACCOUNT_TOKEN LAB_TOKEN
+          accessguide --db scan.db findings 1 --counts-only --out out
+          if [ -n "$SPEC" ]; then
+            if [ "$TARGET" != "accessguide-lab" ]; then echo "E1 only runs on the test org"; exit 1; fi
+            accessguide --db scan.db e1 1 --spec "$SPEC" --out out/e1
+          fi
+      - name: Upload counts and E1 result
+        uses: actions/upload-artifact@v4
+        with:
+          name: scan-results
+          path: out/
+          retention-days: 7

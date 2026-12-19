@@ -47,7 +47,7 @@ Defaults are in `accessguide/findings/context.py` (`Thresholds`). Each one is a 
 | OVER_PRIVILEGED | active admin whose work only needs write (ask); or write with no write activity ever (downgrade to triage or read) | ask / downgrade |
 | OUTSIDE_COLLABORATOR_STALE | outside collaborator, no activity in 90 days | remove |
 | INDIRECT_ONLY_ACCESS | the level comes only from a team or nested team, and no activity in 90 days | ask |
-| PEER_OUTLIER | at least 3 teammates with access to the repo, and fewer than half the others have this level | downgrade |
+| PEER_OUTLIER | at least 3 team members (child teams included) with access to the repo, and fewer than half the others have this level | downgrade |
 | STALE_DEPLOY_KEY | write key whose last use, or creation if no use is reported, is over 90 days old | remove |
 | BROAD_APP_INSTALL | app with write or admin permission on all repos | ask |
 | STALE_SECRET | Actions secret not updated in 365 days | fix setting |
@@ -65,13 +65,7 @@ Rules that hold for all of them:
 
 ## Synthetic test org result
 
-All numbers in this section are from the synthetic org in `tests/fake_org.py`. It is not real data. It plants 15 cases: one or more for each finding type, plus 3 healthy people.
-
-| Check | Result |
-|---|---|
-| Planted findings found | 14 of 14 (base permission case: separate test, found) |
-| Unexpected findings | 0 |
-| Healthy people flagged | 0 of 3 |
+The synthetic org in `tests/fake_org.py` is made up, not real data. The numbers are in [results/e0_synthetic_org](../results/e0_synthetic_org/README.md). The base permission case has its own test.
 
 What this shows: the rules do what they are written to do on data built to match them. It does not show the rules are right on real orgs. That is E1 (planted cases in a real GitHub org) and E3 (real owners' decisions).
 
